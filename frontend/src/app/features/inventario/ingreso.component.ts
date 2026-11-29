@@ -35,6 +35,7 @@ import { EscanerComponent, ResultadoEscaneo } from './escaner.component';
         <div class="fila" style="margin-top:10px">
           <label class="chico">Cantidad<input name="cantidad" type="number" min="1" [(ngModel)]="form.cantidad" /></label>
           <label>N.º de lote<input name="lote" [(ngModel)]="form.numero_lote" /></label>
+          <label>Fecha de fabricación<input name="fab" type="date" [(ngModel)]="form.fecha_fabricacion" /></label>
           <label>Fecha de vencimiento<input name="venc" type="date" [(ngModel)]="form.fecha_vencimiento" /></label>
           <label>Proveedor
             <select name="proveedor" [(ngModel)]="form.proveedor">
@@ -58,7 +59,7 @@ export class IngresoComponent implements OnInit {
   error = '';
   ok = '';
 
-  vacio() { return { almacen: null, producto: null, cantidad: 1, numero_lote: '', fecha_vencimiento: '', proveedor: null, documento: '' }; }
+  vacio() { return { almacen: null, producto: null, cantidad: 1, numero_lote: '', fecha_vencimiento: '', fecha_fabricacion: '', proveedor: null, documento: '' }; }
 
   ngOnInit() {
     this.api.get<any[]>('almacenes/').subscribe((d) => (this.almacenes = d.filter((a) => a.activo)));
@@ -79,9 +80,14 @@ export class IngresoComponent implements OnInit {
     const f = this.form;
     if (!f.almacen || !f.producto) { this.error = 'Seleccione el almacén y el producto.'; return; }
     if (!f.cantidad || f.cantidad <= 0) { this.error = 'La cantidad debe ser mayor a cero.'; return; }
-    const cuerpo = { ...f, fecha_vencimiento: f.fecha_vencimiento || null };
+    const cuerpo = { ...f, fecha_vencimiento: f.fecha_vencimiento || null, fecha_fabricacion: f.fecha_fabricacion || null };
     this.api.post('inventario/ingresos/', cuerpo).subscribe({
-      next: () => { this.ok = 'Ingreso registrado correctamente. El stock fue actualizado.'; this.form = { ...this.vacio(), almacen: f.almacen }; },
+      next: (r: any) => {
+        this.ok = r?.sinConexion
+          ? 'Sin conexión: el ingreso quedó guardado y se enviará al recuperar la red.'
+          : 'Ingreso registrado correctamente. El stock fue actualizado.';
+        this.form = { ...this.vacio(), almacen: f.almacen };
+      },
       error: (e) => (this.error = mensajeError(e)),
     });
   }

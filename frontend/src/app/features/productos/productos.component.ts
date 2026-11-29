@@ -16,6 +16,9 @@ interface Producto {
   nombre: string;
   descripcion: string;
   marca: string;
+  categoria: string;
+  requiere_lote: boolean;
+  requiere_vencimiento: boolean;
   unidad_medida: string;
   precio: string;
   activo: boolean;
@@ -47,6 +50,10 @@ interface Producto {
             <input name="marca" [(ngModel)]="form.marca">
           </label>
 
+          <label>Categoría
+            <input name="categoria" [(ngModel)]="form.categoria">
+          </label>
+
           <label>Unidad de medida
             <select name="unidad_medida"
               [(ngModel)]="form.unidad_medida">
@@ -62,6 +69,17 @@ interface Producto {
             <input type="number" name="precio"
               [(ngModel)]="form.precio"
               min="0" step="0.01" required>
+          </label>
+        </div>
+
+        <div class="fila">
+          <label class="check">
+            <input type="checkbox" name="requiere_lote" [(ngModel)]="form.requiere_lote">
+            Exige número de lote
+          </label>
+          <label class="check">
+            <input type="checkbox" name="requiere_vencimiento" [(ngModel)]="form.requiere_vencimiento">
+            Exige fecha de vencimiento
           </label>
         </div>
 
@@ -111,6 +129,7 @@ interface Producto {
               <th>SKU</th>
               <th>Producto</th>
               <th>Marca</th>
+              <th>Categoría</th>
               <th>Unidad</th>
               <th>Precio</th>
               <th>Estado</th>
@@ -124,6 +143,7 @@ interface Producto {
               <td>{{ p.sku }}</td>
               <td>{{ p.nombre }}</td>
               <td>{{ p.marca || '-' }}</td>
+              <td>{{ p.categoria || '-' }}</td>
               <td>{{ p.unidad_medida }}</td>
               <td>S/ {{ p.precio }}</td>
               <td>{{ p.activo ? 'Activo' : 'Inactivo' }}</td>
@@ -156,7 +176,7 @@ interface Producto {
             </tr>
 
             <tr *ngIf="productos.length === 0">
-              <td colspan="8" class="vacio">
+              <td colspan="9" class="vacio">
                 No hay productos registrados.
               </td>
             </tr>
@@ -189,6 +209,9 @@ export class ProductosComponent implements OnInit {
       nombre: '',
       descripcion: '',
       marca: '',
+      categoria: '',
+      requiere_lote: false,
+      requiere_vencimiento: false,
       unidad_medida: 'UNIDAD',
       precio: '0.00',
       activo: true
@@ -249,6 +272,9 @@ export class ProductosComponent implements OnInit {
       nombre: p.nombre,
       descripcion: p.descripcion,
       marca: p.marca,
+      categoria: p.categoria,
+      requiere_lote: p.requiere_lote,
+      requiere_vencimiento: p.requiere_vencimiento,
       unidad_medida: p.unidad_medida,
       precio: p.precio,
       activo: p.activo

@@ -46,8 +46,14 @@ import { ApiService, mensajeError } from '../../core/api.service';
             <td>{{ t.origen_nombre }} → {{ t.destino_nombre }}</td> 
             <td> 
               @for (d of t.detalles; track d.id) { 
-                <div>{{ d.producto }} (lote {{ d.lote_numero }}): {{ d.cantidad }} 
-                  @if (d.cantidad_recibida !== null) { · recibido {{ d.cantidad_recibida }} }</div> 
+                <div>{{ d.producto }} (lote {{ d.lote_numero }}): {{ d.cantidad }}
+                  @if (d.cantidad_recibida !== null) { · recibido {{ d.cantidad_recibida }} }
+                  @if (d.cantidad_recibida !== null && d.cantidad_recibida < d.cantidad) {
+                    <span class="etiqueta rojo">Diferencia {{ d.cantidad - d.cantidad_recibida }}</span> }
+                  @if (t.estado === 'EN_TRANSITO') {
+                    · recibido: <input type="number" min="0" [max]="d.cantidad" style="width:80px" [placeholder]="d.cantidad"
+                      [(ngModel)]="recibidas[d.id]" [name]="'r' + d.id" /> }
+                </div> 
               } 
             </td> 
             <td><span class="etiqueta" [class.ambar]="t.estado==='PENDIENTE'||t.estado==='EN_TRANSITO'" 
@@ -75,7 +81,8 @@ export class TransferenciasComponent implements OnInit {
   almacenes: any[] = []; 
   productos: any[] = []; 
   transferencias: any[] = []; 
-  form: any = { origen: null, destino: null, producto: null, cantidad: 1 }; 
+  form: any = { origen: null, destino: null, producto: null, cantidad: 1 };
+  recibidas: Record<number, number | null> = {}; 
   error = ''; 
   ok = ''; 
  
@@ -100,7 +107,12 @@ export class TransferenciasComponent implements OnInit {
   } 
   accion(t: any, nombre: string, mensaje: string) { 
     this.error = this.ok = ''; 
-    this.api.post(`transferencias/${t.id}/${nombre}/`).subscribe({ 
+    const recibidas: Record<number, number> = {};
+    for (const d of t.detalles) {
+      const valor = this.recibidas[d.id];
+      if (valor !== null && valor !== undefined) recibidas[d.id] = valor;
+    }
+    this.api.post(`transferencias/${t.id}/${nombre}/`, nombre === 'confirmar-ingreso' ? { recibidas } : {}).subscribe({ 
       next: () => { this.ok = mensaje; this.cargar(); }, 
       error: (e) => (this.error = mensajeError(e)), 
     }); 

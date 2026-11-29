@@ -20,7 +20,7 @@ import { ApiService, mensajeError } from '../../core/api.service';
 conteo)' : '' }}</option> } 
           </select> 
         </label> 
-        <label>Observación<input name="obs" [(ngModel)]="observacion" /></label> 
+        <label>Motivo del conteo (obligatorio)<input name="obs" [(ngModel)]="observacion" /></label> 
         <button type="submit">Iniciar conteo</button> 
       </form> 
       <small>Mientras dura el conteo el almacén no admite ingresos, salidas ni transferencias.</small> 
@@ -100,6 +100,7 @@ export class AjusteComponent implements OnInit {
   } 
   
   iniciar() { 
+    if (!this.observacion.trim()) { this.error = 'Indique el motivo del conteo físico.'; return; }
     this.error = this.ok = ''; 
     if (!this.almacen) { this.error = 'Seleccione el almacén a contar.'; return; } 
     this.api.post<any>('ajustes/', { almacen: this.almacen, observacion: this.observacion }).subscribe({ 

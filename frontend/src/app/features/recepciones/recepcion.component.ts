@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, mensajeError } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 
 /** Vista RecepcionOrdenCompra (CU-12, RF-37 y RF-38): recibe mercadería contra una orden, total o parcial. */
 @Component({
@@ -29,15 +30,18 @@ import { ApiService, mensajeError } from '../../core/api.service';
             @for (d of orden.detalles; track d.id) {
               <tr>
                 <td>{{ d.sku }} {{ d.producto_nombre }}</td><td>{{ d.cantidad }}</td><td>{{ d.cantidad_recibida }}</td><td><b>{{ d.pendiente }}</b></td>
-                <td><input type="number" min="0" [max]="d.pendiente" style="width:80px" [(ngModel)]="lineas[d.id].cantidad" [name]="'c' + d.id" [disabled]="d.pendiente === 0" /></td>
-                <td><input [(ngModel)]="lineas[d.id].numero_lote" [name]="'l' + d.id" [disabled]="d.pendiente === 0" /></td>
-                <td><input type="date" [(ngModel)]="lineas[d.id].fecha_vencimiento" [name]="'v' + d.id" [disabled]="d.pendiente === 0" /></td>
+                <td><input type="number" min="0" [attr.max]="exceso ? null : d.pendiente" style="width:80px" [(ngModel)]="lineas[d.id].cantidad" [name]="'c' + d.id" [disabled]="d.pendiente === 0 && !exceso" /></td>
+                <td><input [(ngModel)]="lineas[d.id].numero_lote" [name]="'l' + d.id" [disabled]="d.pendiente === 0 && !exceso" /></td>
+                <td><input type="date" [(ngModel)]="lineas[d.id].fecha_vencimiento" [name]="'v' + d.id" [disabled]="d.pendiente === 0 && !exceso" /></td>
               </tr>
             }
           </tbody>
         </table>
         <div class="fila" style="margin-top:10px">
           <label>Documento (guía de remisión)<input [(ngModel)]="observacion" name="obs" /></label>
+          @if (auth.tieneRol('ADMINISTRADOR', 'JEFE_ALMACEN')) {
+            <label class="check"><input type="checkbox" [(ngModel)]="exceso" name="exceso" /> Autorizar cantidad mayor a lo pendiente</label>
+          }
           <button (click)="registrar()">Registrar recepción</button>
         </div>
       </div>
@@ -64,6 +68,8 @@ export class RecepcionComponent implements OnInit {
   orden: any = null;
   lineas: Record<number, any> = {};
   observacion = '';
+  exceso = false;
+  auth = inject(AuthService);
   error = '';
   ok = '';
 
@@ -86,7 +92,7 @@ export class RecepcionComponent implements OnInit {
       .filter(([, l]) => Number(l.cantidad) > 0)
       .map(([id, l]) => ({ detalle_orden: Number(id), cantidad: Number(l.cantidad), numero_lote: l.numero_lote, fecha_vencimiento: l.fecha_vencimiento || null }));
     if (!lineas.length) { this.error = 'Indique la cantidad recibida de al menos un producto.'; return; }
-    this.api.post('recepciones/', { orden_compra: this.orden.id, documento: this.observacion, detalles: lineas }).subscribe({
+    this.api.post('recepciones/', { orden_compra: this.orden.id, documento: this.observacion, detalles: lineas, autorizar_exceso: this.exceso }).subscribe({
       next: () => {
         this.ok = 'Recepción registrada. La mercadería ya figura en el stock del almacén.';
         this.ordenId = null; this.orden = null; this.observacion = '';

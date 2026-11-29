@@ -34,8 +34,25 @@ import { EscanerComponent, ResultadoEscaneo } from './escaner.component';
         <label class="chico">Cantidad<input name="cantidad" type="number" min="1" [(ngModel)]="form.cantidad" /></label>
         <label>Documento (pedido/guía)<input name="doc" [(ngModel)]="form.documento" /></label>
         <button type="submit">Registrar salida</button>
+        <button type="button" class="btn-sec" (click)="reservar()">Reservar para preparar</button>
       </form>
     </div>
+
+    @if (reservas.length) {
+      <h3>Salidas en preparación (stock reservado)</h3>
+      <table style="margin-bottom:16px">
+        <thead><tr><th>#</th><th>Almacén</th><th>Detalle</th><th>Documento</th><th></th></tr></thead>
+        <tbody>
+          @for (r of reservas; track r.id) {
+            <tr><td>{{ r.id }}</td><td>{{ r.almacen_nombre }}</td>
+              <td>@for (d of r.detalles; track $index) { <div>{{ d.cantidad }} × {{ d.producto }} (lote {{ d.lote_numero }})</div> }</td>
+              <td>{{ r.documento }}</td>
+              <td><button class="btn-chico" (click)="resolver(r, 'confirmar')">Confirmar salida</button>
+                <button class="btn-chico btn-peligro" (click)="resolver(r, 'cancelar')">Cancelar reserva</button></td></tr>
+          }
+        </tbody>
+      </table>
+    }
 
     @if (resultado) {
       <div class="ok">Salida registrada. Lotes asignados por FEFO (primero en vencer, primero en salir):</div>
@@ -71,6 +88,37 @@ export class SalidaComponent implements OnInit {
   ngOnInit() {
     this.api.get<any[]>('almacenes/').subscribe((d) => (this.almacenes = d.filter((a) => a.activo)));
     this.api.get<any[]>('productos/').subscribe((d) => (this.productos = d.filter((p) => p.activo)));
+    this.cargarReservas();
+  }
+
+  reservas: any[] = [];
+
+  cargarReservas() {
+    this.api.get<any[]>('inventario/reservas/').subscribe({ next: (d) => (this.reservas = d), error: () => {} });
+  }
+
+  reservar() {
+    this.error = this.aviso = '';
+    this.resultado = null;
+    const f = this.form;
+    if (!f.almacen || !f.producto) { this.error = 'Seleccione el almacén y el producto.'; return; }
+    if (!f.cantidad || f.cantidad <= 0) { this.error = 'La cantidad debe ser mayor a cero.'; return; }
+    this.api.post('inventario/reservas/', f).subscribe({
+      next: () => { this.aviso = 'Stock reservado. Confirme la salida cuando esté preparada.'; this.cargarReservas(); },
+      error: (e) => (this.error = mensajeError(e)),
+    });
+  }
+
+  resolver(r: any, accion: 'confirmar' | 'cancelar') {
+    this.error = this.aviso = '';
+    this.api.post<any>(`inventario/reservas/${r.id}/${accion}/`).subscribe({
+      next: (resp) => {
+        if (accion === 'confirmar') this.resultado = resp;
+        else this.aviso = 'Reserva cancelada: el stock quedó disponible.';
+        this.cargarReservas();
+      },
+      error: (e) => (this.error = mensajeError(e)),
+    });
   }
 
   registrar() {
@@ -81,7 +129,10 @@ export class SalidaComponent implements OnInit {
     if (!f.almacen || !f.producto) { this.error = 'Seleccione el almacén y el producto.'; return; }
     if (!f.cantidad || f.cantidad <= 0) { this.error = 'La cantidad debe ser mayor a cero.'; return; }
     this.api.post<any>('inventario/salidas/', f).subscribe({
-      next: (r) => (this.resultado = r),
+      next: (r) => {
+        if (r?.sinConexion) this.aviso = 'Sin conexión: la salida quedó guardada y se enviará al recuperar la red.';
+        else this.resultado = r;
+      },
       error: (e) => (this.error = mensajeError(e)),
     });
   }

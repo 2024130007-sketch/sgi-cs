@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, Rol } from '../core/auth.service';
+import { ColaOfflineService } from '../core/cola-offline.service';
 
 interface Opcion { ruta: string; texto: string; roles?: Rol[]; grupo: string; }
 
@@ -20,12 +21,35 @@ interface Opcion { ruta: string; texto: string; roles?: Rol[]; grupo: string; }
         }
         <button class="btn-sec salir" (click)="auth.logout()">Cerrar sesión</button>
       </aside>
-      <main class="contenido"><router-outlet /></main>
+      <main class="contenido">
+        @if (!cola.enLinea() || cola.pendientes().length) {
+          <div class="aviso-red" [class.sin]="!cola.enLinea()">
+            <b>{{ cola.enLinea() ? 'En línea' : 'Sin conexión' }} · {{ cola.pendientes().length }} pendiente(s)</b>
+            @if (cola.enLinea() && cola.pendientes().length) { <button class="btn-chico" (click)="cola.sincronizar()">Enviar ahora</button> }
+            @for (p of cola.pendientes(); track p.clave) {
+              <div>{{ p.url.includes('ingresos') ? 'Ingreso' : 'Salida' }} de {{ p.cuerpo.cantidad }} unidad(es) · {{ p.fecha.substring(0, 16).replace('T', ' ') }}
+                @if (p.error) {
+                  <span class="etiqueta rojo">{{ p.error }}</span>
+                  <button class="btn-chico btn-sec" (click)="cola.reintentar(p.clave)">Reintentar</button>
+                  <button class="btn-chico btn-peligro" (click)="cola.descartar(p.clave)">Descartar</button>
+                }
+              </div>
+            }
+          </div>
+        }
+        <router-outlet />
+      </main>
     </div>
   `,
 })
 export class ShellComponent {
   auth = inject(AuthService);
+  cola = inject(ColaOfflineService);
+
+  constructor() {
+    this.cola.sincronizar(); // envía lo que quedó pendiente al abrir la aplicación
+    this.auth.vigilarActividad();
+  }
   grupos = ['Inventario', 'Compras', 'Datos maestros', 'Reposición', 'Administración'];
   
   private opciones: Opcion[] = [

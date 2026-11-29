@@ -75,12 +75,12 @@ export class ReglasComponent implements OnInit {
   puntoReorden() { return (this.form.demanda_diaria || 0) * (this.form.tiempo_entrega_dias || 0) + (this.form.stock_seguridad || 0); }
 
   ngOnInit() {
-    this.api.get<any[]>('productos').subscribe((d) => (this.productos = d.filter((p) => p.activo)));
-    this.api.get<any[]>('almacenes').subscribe((d) => (this.almacenes = d.filter((a) => a.activo)));
+    this.api.get<any[]>('productos/').subscribe((d) => (this.productos = d.filter((p) => p.activo)));
+    this.api.get<any[]>('almacenes/').subscribe((d) => (this.almacenes = d.filter((a) => a.activo)));
     this.cargar();
   }
 
-  cargar() { this.api.get<any[]>('reglas-reposicion').subscribe((d) => (this.reglas = d)); }
+  cargar() { this.api.get<any[]>('reglas-reposicion/').subscribe((d) => (this.reglas = d)); }
 
   guardar() {
     this.error = this.ok = '';
@@ -90,7 +90,7 @@ export class ReglasComponent implements OnInit {
     
     const existente = this.reglas.find((r) => r.producto === f.producto && r.almacen === f.almacen);
     const id = this.editandoId ?? existente?.id;
-    const peticion = id ? this.api.put(`reglas-reposicion/${id}/`, f) : this.api.post('reglas-reposicion', f);
+    const peticion = id ? this.api.put(`reglas-reposicion/${id}/`, f) : this.api.post('reglas-reposicion/', f);
     
     peticion.subscribe({
       next: () => { this.ok = 'Regla guardada.'; this.limpiar(); this.cargar(); },

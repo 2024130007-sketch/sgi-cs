@@ -30,6 +30,12 @@ import { AuthService } from '../../core/auth.service';
                 @for (a of almacenes; track a.id) { <option [ngValue]="a.id">{{ a.nombre }}</option> }
               </select>
             </label>
+            <label class="chico">Moneda
+              <select name="moneda" [(ngModel)]="form.moneda">
+                <option value="PEN">Soles (PEN)</option>
+                <option value="USD">Dólares (USD)</option>
+              </select>
+            </label>
             <label>Observación<input name="obs" [(ngModel)]="form.observacion" /></label>
           </div>
           <h4>Productos</h4>
@@ -56,11 +62,11 @@ import { AuthService } from '../../core/auth.service';
     }
 
     <table>
-      <thead><tr><th>N.º</th><th>Proveedor</th><th>Destino</th><th>Total (S/)</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <thead><tr><th>N.º</th><th>Proveedor</th><th>Destino</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
         @for (o of ordenes; track o.id) {
           <tr>
-            <td>OC-{{ o.id }}</td><td>{{ o.proveedor_nombre }}</td><td>{{ o.almacen_nombre }}</td><td>{{ o.total }}</td>
+            <td>OC-{{ o.id }}</td><td>{{ o.proveedor_nombre }}</td><td>{{ o.almacen_nombre }}</td><td>{{ o.moneda === 'USD' ? 'US$' : 'S/' }} {{ o.total }}</td>
             <td><span class="etiqueta" [class.verde]="o.estado === 'APROBADA' || o.estado === 'RECIBIDA'"
                   [class.rojo]="o.estado === 'RECHAZADA' || o.estado === 'CANCELADA'"
                   [class.ambar]="o.estado === 'PENDIENTE'">{{ o.estado_display }}</span>
@@ -94,7 +100,7 @@ export class OrdenesComponent implements OnInit {
 
   get puedeEditar() { return this.auth.tieneRol('ADMINISTRADOR', 'COMPRADOR'); }
 
-  vacio() { return { proveedor: null, almacen_destino: null, observacion: '', items: [{ producto: null, cantidad: 1, precio_unitario: 0 }] }; }
+  vacio() { return { proveedor: null, almacen_destino: null, observacion: '', moneda: 'PEN', items: [{ producto: null, cantidad: 1, precio_unitario: 0 }] }; }
 
   ngOnInit() {
     this.api.get<any[]>('proveedores/').subscribe((d) => (this.proveedores = d.filter((p) => p.activo)));
@@ -132,7 +138,7 @@ export class OrdenesComponent implements OnInit {
     this.error = this.ok = '';
     this.editandoId = o.id;
     this.form = {
-      proveedor: o.proveedor, almacen_destino: o.almacen_destino, observacion: o.observacion,
+      proveedor: o.proveedor, almacen_destino: o.almacen_destino, observacion: o.observacion, moneda: o.moneda,
       items: o.detalles.map((d: any) => ({ producto: d.producto, cantidad: d.cantidad, precio_unitario: d.precio_unitario })),
     };
   }

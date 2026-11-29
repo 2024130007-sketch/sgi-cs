@@ -38,3 +38,18 @@ th { background: #f8fafc; font-size: 12px; text-transform: uppercase; color: #6b
 .etiqueta.ambar { background: #fef3c7; color: #92400e; }
 .login-caja { max-width: 380px; margin: 12vh auto; }
 .login-caja h1 { text-align: center; }
+
+
+.aviso-red { background: #fef3c7; color: #92400e; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; }
+.aviso-red.sin { background: #fee2e2; color: #991b1b; }
+table { display: table; }
+.contenido { min-width: 0; }
+
+@media (max-width: 800px) {
+  .layout { flex-direction: column; }
+  .menu { width: 100%; max-height: 40vh; overflow-y: auto; }
+  .contenido { padding: 12px; }
+  table { display: block; overflow-x: auto; white-space: nowrap; }
+  label, label.chico { flex: 1 1 100%; }
+  button { min-height: 40px; }
+}

@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService, mensajeError } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 
 /** Vista BandejaAlertas (CU-14 y CU-15, RF-41 a RF-47). */
 @Component({
@@ -40,6 +41,15 @@ import { ApiService, mensajeError } from '../../core/api.service';
                 <input class="mini" placeholder="Motivo" [(ngModel)]="motivos[a.id]" style="width:130px" />
                 <button class="btn-chico" (click)="cerrar(a, 'atender')">Atender</button>
                 <button class="btn-chico btn-sec" (click)="cerrar(a, 'descartar')">Descartar</button>
+                @if (a.tipo === 'REPOSICION' && auth.tieneRol('ADMINISTRADOR', 'COMPRADOR')) {
+                  <div style="margin-top:6px">
+                    <select [(ngModel)]="proveedorDe[a.id]" [name]="'p' + a.id">
+                      <option [ngValue]="undefined">Proveedor...</option>
+                      @for (p of proveedores; track p.id) { <option [ngValue]="p.id">{{ p.razon_social }}</option> }
+                    </select>
+                    <button class="btn-chico" (click)="generarOrden(a)">Generar orden en borrador</button>
+                  </div>
+                }
               } @else {
                 {{ a.motivo }}
               }
@@ -58,15 +68,31 @@ export class AlertasComponent implements OnInit {
   error = '';
   ok = '';
 
-  ngOnInit() { this.cargar(); }
+  auth = inject(AuthService);
+  proveedores: any[] = [];
+  proveedorDe: Record<number, number> = {};
+
+  ngOnInit() {
+    this.cargar();
+    this.api.get<any[]>('proveedores/').subscribe((d) => (this.proveedores = d.filter((p) => p.activo)));
+  }
+
+  generarOrden(a: any) {
+    this.error = this.ok = '';
+    if (!this.proveedorDe[a.id]) { this.error = 'Elija el proveedor de la orden.'; return; }
+    this.api.post<any>(`alertas/${a.id}/generar_orden/`, { proveedor: this.proveedorDe[a.id] }).subscribe({
+      next: (r) => { this.ok = `Se creó la orden OC-${r.orden} en borrador.`; this.cargar(); },
+      error: (e) => (this.error = mensajeError(e)),
+    });
+  }
 
   cargar() {
-    this.api.get<any[]>('alertas', { estado: this.estado }).subscribe((d) => (this.alertas = d));
+    this.api.get<any[]>('alertas/', { estado: this.estado }).subscribe((d) => (this.alertas = d));
   }
 
   generar() {
     this.error = this.ok = '';
-    this.api.post<any>('alertas/generar').subscribe({
+    this.api.post<any>('alertas/generar/').subscribe({
       next: (r) => { this.ok = `Verificación terminada: ${r.nuevas} alerta(s) nueva(s).`; this.cargar(); },
       error: (e) => { this.error = mensajeError(e); },
     });
@@ -74,7 +100,7 @@ export class AlertasComponent implements OnInit {
 
     enviarResumen() {
     this.error = this.ok = '';
-    this.api.post<any>('alertas/enviar_resumen').subscribe({
+    this.api.post<any>('alertas/enviar_resumen/').subscribe({
       next: (r) => {
         this.ok = `Resumen procesado: ${r.enviados} correo(s) enviado(s) con ${r.alertas} alerta(s).`;
       },
@@ -86,7 +112,7 @@ export class AlertasComponent implements OnInit {
 
   cerrar(a: any, accion: 'atender' | 'descartar') {
     this.error = this.ok = '';
-    this.api.post<any>(`alertas/${a.id}/${accion}`, { motivo: this.motivos[a.id] || '' }).subscribe({
+    this.api.post<any>(`alertas/${a.id}/${accion}/`, { motivo: this.motivos[a.id] || '' }).subscribe({
       next: () => { this.ok = 'Alerta actualizada.'; this.cargar(); },
       error: (e) => { this.error = mensajeError(e); },
     });

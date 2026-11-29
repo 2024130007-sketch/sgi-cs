@@ -33,7 +33,8 @@ e.vencimiento || '—' }} · disp. {{ e.disponible }}</option>
           <label>Tipo 
             <select name="tipo" [(ngModel)]="form.tipo"> 
               <option value="DANO">Producto dañado</option> 
-              <option value="VENCIMIENTO">Vencimiento</option> 
+              <option value="VENCIMIENTO">Vencimiento</option>
+              <option value="PERDIDA">Pérdida</option> 
               <option value="DEVOLUCION">Devolución a proveedor</option> 
             </select> 
           </label> 
@@ -48,6 +49,14 @@ e.vencimiento || '—' }} · disp. {{ e.disponible }}</option>
               </select> 
             </label> 
           } 
+          @if (form.tipo === 'DEVOLUCION') {
+            <label>Orden de compra de origen
+              <select name="orden" [(ngModel)]="form.orden_compra">
+                <option [ngValue]="null">La de la recepción del lote</option>
+                @for (o of ordenesDelProveedor(); track o.id) { <option [ngValue]="o.id">OC-{{ o.id }} · {{ o.estado_display }}</option> }
+              </select>
+            </label>
+          }
           <button type="submit" class="btn-peligro">Registrar baja</button> 
         </div> 
       </form> 
@@ -79,12 +88,15 @@ export class BajaComponent implements OnInit {
   error = ''; 
   ok = ''; 
   
-  vacio() { return { existencia: null, tipo: 'DANO', cantidad: 1, motivo: '', proveedor: null }; } 
+  vacio() { return { existencia: null, tipo: 'DANO', cantidad: 1, motivo: '', proveedor: null, orden_compra: null }; }
+  ordenes: any[] = [];
+  ordenesDelProveedor() { return this.ordenes.filter((o) => o.proveedor === this.form.proveedor); } 
   
   ngOnInit() { 
     this.api.get<any[]>('almacenes/').subscribe((d) => (this.almacenes = d.filter((a) => a.activo))); 
     this.api.get<any[]>('proveedores/').subscribe((d) => (this.proveedores = d.filter((p) => p.activo))); 
-    this.cargar(); 
+    this.api.get<any[]>('compras/ordenes/').subscribe((d) => (this.ordenes = d));
+    this.cargar();
   } 
   cargar() { this.api.get<any[]>('bajas/').subscribe((d) => (this.bajas = d)); } 
   

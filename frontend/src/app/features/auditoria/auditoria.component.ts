@@ -13,6 +13,8 @@ interface RegistroBitacora {
   entidad: string;
   entidad_id: number | null;
   detalle: string;
+  datos_antes?: Record<string, unknown> | null;
+  datos_despues?: Record<string, unknown> | null;
 }
 
 @Component({
@@ -40,6 +42,7 @@ interface RegistroBitacora {
             <option value="">Todas</option>
             <option value="CREAR">Crear</option>
             <option value="MODIFICAR">Modificar</option>
+            <option value="ELIMINAR">Eliminar</option>
           </select>
         </label>
 
@@ -111,7 +114,14 @@ interface RegistroBitacora {
               </td>
               <td>{{ r.entidad }}</td>
               <td>{{ r.entidad_id ?? '-' }}</td>
-              <td>{{ r.detalle || '-' }}</td>
+              <td>{{ r.detalle || '-' }}
+                @if (r.datos_antes || r.datos_despues) {
+                  <details><summary>Antes y después</summary>
+                    <small><b>Antes:</b> {{ r.datos_antes ? (r.datos_antes | json) : '—' }}<br>
+                      <b>Después:</b> {{ r.datos_despues ? (r.datos_despues | json) : '—' }}</small>
+                  </details>
+                }
+              </td>
             </tr>
 
             <tr *ngIf="!cargando && registros.length === 0">
