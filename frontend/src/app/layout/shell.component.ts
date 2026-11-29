@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService, Rol } from '../core/auth.service';
@@ -7,7 +8,7 @@ interface Opcion { ruta: string; texto: string; roles?: Rol[]; grupo: string; }
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [DatePipe, RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <div class="layout">
       <aside class="menu">
@@ -27,7 +28,7 @@ interface Opcion { ruta: string; texto: string; roles?: Rol[]; grupo: string; }
             <b>{{ cola.enLinea() ? 'En línea' : 'Sin conexión' }} · {{ cola.pendientes().length }} pendiente(s)</b>
             @if (cola.enLinea() && cola.pendientes().length) { <button class="btn-chico" (click)="cola.sincronizar()">Enviar ahora</button> }
             @for (p of cola.pendientes(); track p.clave) {
-              <div>{{ p.url.includes('ingresos') ? 'Ingreso' : 'Salida' }} de {{ p.cuerpo.cantidad }} unidad(es) · {{ p.fecha.substring(0, 16).replace('T', ' ') }}
+              <div>{{ p.url.includes('ingresos') ? 'Ingreso' : 'Salida' }} de {{ p.cuerpo.cantidad }} unidad(es) · {{ p.fecha | date: 'dd/MM/yyyy HH:mm' }}
                 @if (p.error) {
                   <span class="etiqueta rojo">{{ p.error }}</span>
                   <button class="btn-chico btn-sec" (click)="cola.reintentar(p.clave)">Reintentar</button>
