@@ -5,6 +5,10 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError 
   
 from inventario.models import DetalleMovimiento, Existencia, Movimiento 
+from erp.services import encolar_movimiento
+from inventario.services import actualizar_existencia
+from recepciones.models import DetalleRecepcion
+from reposicion.services import evaluar_reposicion
 from .models import Ajuste, Baja, DetalleAjuste 
   
 E = Ajuste.Estado 
@@ -17,6 +21,9 @@ def iniciar_conteo(usuario, almacen, observacion=""):
         raise ValidationError("El almacén está desactivado.") 
     if almacen.en_conteo: 
         raise ValidationError("El almacén ya está en conteo físico.") 
+    observacion = (observacion or "").strip()
+    if not observacion:
+        raise ValidationError("Indique el motivo del conteo físico.")  # RF-23
     ajuste = Ajuste.objects.create(almacen=almacen, usuario=usuario, observacion=observacion) 
     for e in Existencia.objects.filter(almacen=almacen, cantidad__gt=0).select_related("lote"): 
         DetalleAjuste.objects.create(ajuste=ajuste, lote=e.lote, cantidad_sistema=e.cantidad) 
@@ -72,19 +79,21 @@ def cerrar_conteo(usuario, ajuste):
             movimientos[signo] = Movimiento.objects.create( 
                 tipo=Movimiento.Tipo.AJUSTE, almacen=ajuste.almacen, usuario=usuario, 
                 documento_origen=f"AJ-{ajuste.pk} ({signo})") 
-        e.cantidad = d.cantidad_contada 
-        e.version += 1 
-        e.save() 
+        actualizar_existencia(e, delta_cantidad=diferencia)
         DetalleMovimiento.objects.create(movimiento=movimientos[signo], lote=d.lote, cantidad=abs(diferencia)) 
     ajuste.estado = E.CERRADO 
     ajuste.fecha_cierre = timezone.now() 
     ajuste.save(update_fields=["estado", "fecha_cierre"]) 
     ajuste.almacen.en_conteo = False 
-    ajuste.almacen.save(update_fields=["en_conteo"]) 
-    return ajuste 
-  
-  
-@transaction.atomic 
+    ajuste.almacen.save(update_fields=["en_conteo"])
+    for producto in {d.lote.producto for d in detalles}:
+        evaluar_reposicion(producto, ajuste.almacen)
+    for mov in movimientos.values():
+        encolar_movimiento(mov)
+    return ajuste
+
+
+@transaction.atomic
 def cancelar_conteo(ajuste): 
     if ajuste.estado != E.EN_CONTEO: 
         raise ValidationError("Solo se puede cancelar un ajuste en conteo.") 
@@ -97,7 +106,7 @@ def cancelar_conteo(ajuste):
   
   
 @transaction.atomic 
-def registrar_baja(usuario, existencia, cantidad, tipo, motivo, proveedor=None): 
+def registrar_baja(usuario, existencia, cantidad, tipo, motivo, proveedor=None, orden_compra=None): 
     """RF-25 y RF-26: descuenta stock por vencimiento, daño o devolución a un proveedor.""" 
     almacen, lote = existencia.almacen, existencia.lote 
     if not almacen.activo: 
@@ -119,17 +128,31 @@ def registrar_baja(usuario, existencia, cantidad, tipo, motivo, proveedor=None):
             raise ValidationError("La devolución exige indicar el proveedor.") 
         if not proveedor.activo: 
             raise ValidationError("El proveedor está desactivado.") 
-    else: 
-        proveedor = None 
+        orden_compra = orden_compra or _orden_de_origen(lote)
+        if orden_compra is None:
+            raise ValidationError("Indique la orden de compra de origen de la devolución.")  # RF-26
+        if orden_compra.proveedor_id != proveedor.pk:
+            raise ValidationError("La orden de compra no pertenece a ese proveedor.")
+        if not orden_compra.detalles.filter(producto=lote.producto).exists():
+            raise ValidationError("La orden de compra no incluye ese producto.")
+    else:
+        proveedor = orden_compra = None 
     existencia = Existencia.objects.select_for_update().get(pk=existencia.pk) 
     if cantidad > existencia.disponible: 
         raise ValidationError( 
             f"Stock insuficiente: solicitó {cantidad} y hay {existencia.disponible} disponibles.") 
-    existencia.cantidad -= cantidad 
-    existencia.version += 1 
-    existencia.save() 
+    actualizar_existencia(existencia, delta_cantidad=-cantidad) 
     mov = Movimiento.objects.create(tipo=Movimiento.Tipo.BAJA, almacen=almacen, usuario=usuario, 
                                     documento_origen=f"BAJA-{tipo}") 
     DetalleMovimiento.objects.create(movimiento=mov, lote=lote, cantidad=cantidad) 
-    return Baja.objects.create(almacen=almacen, lote=lote, cantidad=cantidad, tipo=tipo, motivo=motivo, 
-                               proveedor=proveedor, usuario=usuario, movimiento=mov)
+    baja = Baja.objects.create(almacen=almacen, lote=lote, cantidad=cantidad, tipo=tipo, motivo=motivo,
+                               proveedor=proveedor, usuario=usuario, movimiento=mov, orden_compra=orden_compra)
+    evaluar_reposicion(lote.producto, almacen)  # RF-41
+    encolar_movimiento(mov)
+    return baja
+
+
+def _orden_de_origen(lote):
+    """Si el lote entró por una recepción, la orden de origen se conoce sola."""
+    detalle = DetalleRecepcion.objects.filter(lote=lote).select_related("detalle_orden__orden").last()
+    return detalle.detalle_orden.orden if detalle else None

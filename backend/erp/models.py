@@ -27,3 +27,14 @@ class ColaERP(models.Model):
 
     class Meta:
         ordering = ["creado"]
+
+
+class EquivalenciaAlmacenERP(models.Model):  # RF-52
+    almacen = models.OneToOneField("almacenes.Almacen", on_delete=models.CASCADE, related_name="equivalencia_erp")
+    codigo_erp = models.CharField(max_length=40, unique=True)
+
+
+class EquivalenciaProveedorERP(models.Model):  # RF-52
+    proveedor = models.OneToOneField("proveedores.Proveedor", on_delete=models.CASCADE,
+                                     related_name="equivalencia_erp")
+    codigo_erp = models.CharField(max_length=40, unique=True)

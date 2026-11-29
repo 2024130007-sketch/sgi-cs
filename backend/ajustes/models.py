@@ -8,7 +8,7 @@ from proveedores.models import Proveedor
 class Ajuste(models.Model):
 
     class Estado(models.TextChoices):
-        EN_CONTEO = "EN_CONTEO", "En_conteo"
+        EN_CONTEO = "EN_CONTEO", "En conteo"
         CERRADO = "CERRADO", "Cerrado"
         CANCELADO = "CANCELADO", "Cancelado"
 
@@ -44,8 +44,9 @@ class Baja(models.Model):
 
     class Tipo(models.TextChoices):
         VENCIMIENTO= "VENCIMIENTO", "Vencimiento"
-        DANO = "DANO", "Porducto dañado"
-        DEVOLUCION = "DEVOLUCION", "Devolucion a proveedor"
+        DANO = "DANO", "Producto dañado"
+        PERDIDA = "PERDIDA", "Pérdida"
+        DEVOLUCION = "DEVOLUCION", "Devolución a proveedor"
 
     almacen = models.ForeignKey(Almacen, related_name="+", on_delete=models.PROTECT)
     lote = models.ForeignKey(Lote, related_name="+", on_delete=models.PROTECT)
@@ -55,6 +56,8 @@ class Baja(models.Model):
     proveedor = models.ForeignKey(Proveedor, null=True, blank=True, related_name="+",
                                   on_delete=models.SET_NULL)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", on_delete=models.PROTECT)
+    orden_compra = models.ForeignKey("compras.OrdenCompra", null=True, blank=True, related_name="+",
+                                     on_delete=models.PROTECT)  # RF-26: orden de origen de lo devuelto
     movimiento = models.ForeignKey(Movimiento, null=True, blank=True,related_name="+",
                                    on_delete=models.SET_NULL )
     fecha = models.DateTimeField(auto_now_add=True)

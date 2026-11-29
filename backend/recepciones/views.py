@@ -22,5 +22,6 @@ class RecepcionViewSet(viewsets.ReadOnlyModelViewSet):
         s = RecepcionEntradaSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
-        recepcion = services.registrar_recepcion(request.user, d["orden_compra"], d["detalles"], d["documento"])
+        recepcion = services.registrar_recepcion(request.user, d["orden_compra"], d["detalles"], d["documento"],
+                                                 d["autorizar_exceso"])
         return Response(RecepcionSerializer(recepcion).data, status=201)

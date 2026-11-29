@@ -16,6 +16,7 @@ class OrdenEntradaSerializer(serializers.Serializer):
     proveedor = serializers.PrimaryKeyRelatedField(queryset=Proveedor.objects.all())
     almacen_destino = serializers.PrimaryKeyRelatedField(queryset=Almacen.objects.all())
     observacion = serializers.CharField(required=False, allow_blank=True, default="")
+    moneda = serializers.ChoiceField(choices=["PEN", "USD"], required=False)
     items = ItemEntradaSerializer(many=True)
 
 
@@ -49,4 +50,4 @@ class OrdenSerializer(serializers.ModelSerializer):
         model = OrdenCompra
         fields = ["id", "proveedor", "proveedor_nombre", "proveedor_correo", "almacen_destino", "almacen_nombre", "estado",
                   "estado_display", "observacion", "creada_por_email", "aprobada_por_email",
-                  "motivo_rechazo", "fecha", "fecha_aprobacion", "fecha_envio", "total", "detalles"]
+                  "motivo_rechazo", "moneda", "fecha", "fecha_aprobacion", "fecha_envio", "total", "detalles"]

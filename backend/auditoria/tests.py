@@ -23,6 +23,7 @@ class BitacoraAPITests(APITestCase):
             rol=Usuario.Rol.OPERARIO
         )
 
+        Bitacora.objects.all().delete()  # solo se cuentan los registros creados aquí
         self.url = reverse("auditoria-list")
 
         self.registro1 = Bitacora.objects.create(

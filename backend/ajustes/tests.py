@@ -2,7 +2,8 @@ from datetime import date, timedelta
   
 from rest_framework.test import APITestCase 
   
-from almacenes.models import Almacen 
+from almacenes.models import Almacen
+from compras.services import crear_orden 
 from inventario import services as inv 
 from inventario.models import Existencia, Movimiento 
 from productos.models import Producto 
@@ -24,7 +25,8 @@ class BaseAjustes(APITestCase):
   
 class AjusteTests(BaseAjustes): 
     def _iniciar(self): 
-        return self.client.post("/api/ajustes/", {"almacen": self.alm.id}, format="json") 
+        return self.client.post("/api/ajustes/", {"almacen": self.alm.id, "observacion": "Conteo mensual"},
+                                format="json") 
   
     def test_iniciar_conteo_marca_el_almacen_y_toma_la_foto_del_stock(self): 
         r = self._iniciar() 
@@ -113,7 +115,10 @@ class BajaTests(BaseAjustes):
     def test_devolucion_exige_proveedor_activo(self): 
         self.assertEqual(self._baja(tipo="DEVOLUCION").status_code, 400) 
         prov = Proveedor.objects.create(ruc="20123456789", razon_social="Lácteos SAC", correo="v@l.pe") 
-        r = self._baja(tipo="DEVOLUCION", proveedor=prov.id) 
+        sin_orden = self._baja(tipo="DEVOLUCION", proveedor=prov.id)
+        self.assertEqual(sin_orden.status_code, 400)  # RF-26: falta la orden de origen
+        orden = crear_orden(self.jefe, prov, self.alm, [{"producto": self.prod, "cantidad": 5}])
+        r = self._baja(tipo="DEVOLUCION", proveedor=prov.id, orden_compra=orden.id) 
         self.assertEqual((r.status_code, r.data["proveedor_nombre"]), (201, "Lácteos SAC")) 
   
     def test_baja_no_toca_lo_reservado(self): 

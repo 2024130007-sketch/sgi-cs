@@ -40,6 +40,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "auditoria.contexto.MiddlewarePeticion",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -59,7 +60,13 @@ TEMPLATES = [
 ]
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+DATABASES = {"default": {
+    "ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3",
+    # las escrituras simultáneas esperan su turno en lugar de fallar con «database is locked»
+    "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE",
+                "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;"},
+}}
+UMBRALES_VENCIMIENTO = (90, 60, 30)  # días (RF-43)
 
 AUTH_USER_MODEL = "usuarios.Usuario"
 AUTH_PASSWORD_VALIDATORS = [

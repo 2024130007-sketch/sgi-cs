@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 
 from compras.models import OrdenCompra
 from inventario.models import Existencia, Movimiento
-from . import services
+from . import gestion, services
 
 
 def _respuesta_archivo(formato, nombre_base, titulo, columnas, filas):
@@ -54,6 +54,9 @@ class ReporteKardexView(APIView):
         almacen_id = request.query_params.get("almacen")
         if almacen_id:
             qs = qs.filter(almacen_id=almacen_id)
+        producto_id = request.query_params.get("producto")  # kardex por producto
+        if producto_id:
+            qs = qs.filter(detalles__lote__producto_id=producto_id).distinct()
         filas = [
             (
                 m.id,
@@ -92,3 +95,13 @@ class ReporteOrdenesView(APIView):
         cols = ["N.º Orden", "Proveedor", "Almacén Destino", "Estado", "Fecha", "Observación"]
         formato = request.query_params.get("formato", "pdf").lower()
         return _respuesta_archivo(formato, "ordenes_compra", "Órdenes de compra", cols, filas)
+
+
+class ReporteGestionView(APIView):
+    """GET /api/reportes/<nombre>/?formato=pdf|xlsx para los reportes de gestión (RF-53)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, nombre):
+        titulo, columnas, filas = gestion.REPORTES[nombre](request.query_params)
+        formato = request.query_params.get("formato", "pdf").lower()
+        return _respuesta_archivo(formato, nombre, titulo, columnas, filas)

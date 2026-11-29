@@ -18,6 +18,8 @@ import re
 from datetime import date
 
 GS = "\x1d"
+# identificadores de simbología: GS1-128, GS1 DataMatrix y GS1 QR
+PREFIJOS = ("]C1", "]d2", "]Q3")
 FIJOS = {"01": 14, "02": 14, "11": 6, "13": 6, "15": 6, "17": 6}
 VARIABLES = {"10": 20, "21": 20}
 
@@ -52,12 +54,15 @@ def _fecha(aammdd):
 
 def parece_gs1(texto):
     t = texto.strip()
-    return t.startswith("(") or t.startswith("]C1") or (t.startswith("01") and len(t) > 16)
+    return t.startswith("(") or t.startswith(PREFIJOS) or (t.startswith("01") and len(t) > 16)
 
 
 def parsear_gs1(texto):
     """Devuelve {'gtin', 'lote', 'serie', 'vencimiento'} (claves ausentes = None)."""
-    t = (texto or "").strip().replace("]C1", "")
+    t = (texto or "").strip()
+    if t.startswith(PREFIJOS):
+        t = t[3:]
+    t = t.lstrip(GS)
     if not t:
         raise CodigoInvalido("Código vacío")
     if "(" in t:

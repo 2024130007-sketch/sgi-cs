@@ -3,6 +3,7 @@ from rest_framework import serializers
 from almacenes.models import Almacen 
 from inventario.models import Existencia 
 from proveedores.models import Proveedor 
+from compras.models import OrdenCompra
 from .models import Ajuste, Baja, DetalleAjuste 
   
   
@@ -49,7 +50,7 @@ class BajaSerializer(serializers.ModelSerializer):
   
     class Meta: 
         model = Baja 
-        fields = ["id", "almacen_nombre", "sku", "producto", "lote_numero", "cantidad", "tipo", 
+        fields = ["id", "almacen_nombre", "sku", "producto", "lote_numero", "cantidad", "tipo", "orden_compra", 
                   "tipo_display", "motivo", "proveedor_nombre", "usuario_email", "fecha"] 
   
   
@@ -59,5 +60,7 @@ class BajaEntradaSerializer(serializers.Serializer):
     cantidad = serializers.IntegerField() 
     tipo = serializers.ChoiceField(choices=Baja.Tipo.choices) 
     motivo = serializers.CharField(required=False, allow_blank=True, default="") 
-    proveedor = serializers.PrimaryKeyRelatedField(queryset=Proveedor.objects.all(), required=False, 
-                                                   allow_null=True, default=None) 
+    proveedor = serializers.PrimaryKeyRelatedField(queryset=Proveedor.objects.all(), required=False,
+                                                   allow_null=True, default=None)
+    orden_compra = serializers.PrimaryKeyRelatedField(queryset=OrdenCompra.objects.all(), required=False,
+                                                      allow_null=True, default=None) 

@@ -1,3 +1,4 @@
+from proveedores.models import Proveedor
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -40,6 +41,15 @@ class AlertaViewSet(viewsets.ReadOnlyModelViewSet):
         alerta.estado, alerta.motivo = estado, motivo
         alerta.save()
         return Response(AlertaSerializer(alerta).data)
+
+    @action(detail=True, methods=["post"], permission_classes=[roles_permitidos(R.ADMINISTRADOR, R.COMPRADOR)])
+    def generar_orden(self, request, pk=None):
+        proveedor = Proveedor.objects.filter(pk=request.data.get("proveedor") or 0).first()
+        if proveedor is None:
+            raise ValidationError("Elija el proveedor de la orden.")
+        orden = services.generar_orden(request.user, self.get_object(), proveedor,
+                                       request.data.get("precio_unitario") or 0, request.data.get("cantidad"))
+        return Response({"orden": orden.pk, "estado": orden.estado}, status=201)
 
     @action(detail=True, methods=["post"], permission_classes=[roles_permitidos(R.ADMINISTRADOR, R.JEFE_ALMACEN, R.COMPRADOR)])
     def atender(self, request, pk=None):

@@ -42,6 +42,12 @@ def _limpiar_items(items):
     return limpios
 
 
+def _moneda(moneda):
+    if moneda not in ("PEN", "USD"):
+        raise ValidationError("La moneda debe ser PEN (soles) o USD (dólares).")
+    return moneda
+
+
 def _guardar_items(orden, items):
     orden.detalles.all().delete()
     for producto, cantidad, precio in _limpiar_items(items):
@@ -50,21 +56,22 @@ def _guardar_items(orden, items):
 
 
 @transaction.atomic
-def crear_orden(usuario, proveedor, almacen, items, observacion=""):
+def crear_orden(usuario, proveedor, almacen, items, observacion="", moneda="PEN"):
     """RF-35: crea la orden en estado Borrador."""
     _validar_cabecera(proveedor, almacen)
     orden = OrdenCompra.objects.create(proveedor=proveedor, almacen_destino=almacen,
-                                       observacion=observacion, creada_por=usuario)
+                                       observacion=observacion, creada_por=usuario, moneda=_moneda(moneda))
     _guardar_items(orden, items)
     return orden
 
 
 @transaction.atomic
-def editar_orden(orden, proveedor, almacen, items, observacion=""):
+def editar_orden(orden, proveedor, almacen, items, observacion="", moneda=None):
     if orden.estado != E.BORRADOR:
         raise ValidationError("Solo se puede modificar una orden en borrador.")
     _validar_cabecera(proveedor, almacen)
     orden.proveedor, orden.almacen_destino, orden.observacion = proveedor, almacen, observacion
+    orden.moneda = _moneda(moneda or orden.moneda)
     orden.save()
     _guardar_items(orden, items)
     return orden
@@ -93,6 +100,9 @@ def aprobar(usuario, orden):
     payload = {
         "orden_id": orden.id,
         "proveedor": orden.proveedor.razon_social,
+        "proveedor_id": orden.proveedor_id,
+        "almacen_id": orden.almacen_destino_id,
+        "moneda": orden.moneda,
         "lineas": [{"sku": d.producto.sku, "cantidad": d.cantidad} for d in orden.detalles.all()]
     }
     encolar("ORDEN_APROBADA", payload)

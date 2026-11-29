@@ -28,5 +28,7 @@ class BitacoraSerializer(serializers.ModelSerializer):
             "entidad",
             "entidad_id",
             "detalle",
+            "datos_antes",
+            "datos_despues",
         ]
         read_only_fields = fields

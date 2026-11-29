@@ -61,6 +61,8 @@ class Movimiento(models.Model):
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     fecha = models.DateTimeField(auto_now_add=True)
     documento_origen = models.CharField(max_length=60, blank=True)
+    # clave única que genera la aplicación para no duplicar envíos hechos sin conexión (#34)
+    clave_cliente = models.CharField(max_length=60, null=True, blank=True, unique=True)
 
     class Meta:
         ordering = ["-fecha", "-id"]
@@ -69,4 +71,28 @@ class Movimiento(models.Model):
 class DetalleMovimiento(models.Model):
     movimiento = models.ForeignKey(Movimiento, related_name="detalles", on_delete=models.CASCADE)
     lote = models.ForeignKey(Lote, on_delete=models.PROTECT)
+    cantidad = models.PositiveIntegerField()
+
+
+class Reserva(models.Model):
+    """Salida en preparación: el stock queda reservado hasta confirmarla o cancelarla (RF-18)."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente"
+        CONFIRMADA = "CONFIRMADA", "Confirmada"
+        CANCELADA = "CANCELADA", "Cancelada"
+
+    almacen = models.ForeignKey(Almacen, related_name="+", on_delete=models.PROTECT)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", on_delete=models.PROTECT)
+    documento = models.CharField(max_length=60, blank=True)
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.PENDIENTE)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-fecha", "-id"]
+
+
+class DetalleReserva(models.Model):
+    reserva = models.ForeignKey(Reserva, related_name="detalles", on_delete=models.CASCADE)
+    lote = models.ForeignKey(Lote, related_name="+", on_delete=models.PROTECT)
     cantidad = models.PositiveIntegerField()

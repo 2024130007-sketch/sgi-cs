@@ -23,6 +23,7 @@ class OrdenCompra(models.Model):
     almacen_destino = models.ForeignKey(Almacen, related_name="+", on_delete=models.PROTECT)
     estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.BORRADOR)
     observacion = models.CharField(max_length=200, blank=True)
+    moneda = models.CharField(max_length=3, choices=[("PEN", "Soles"), ("USD", "Dólares")], default="PEN")
     creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", on_delete=models.PROTECT)
     aprobada_por = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+", null=True, blank=True,
                                      on_delete=models.SET_NULL)
@@ -55,4 +56,4 @@ class DetalleOrdenCompra(models.Model):
 
     @property
     def pendiente(self):
-        return self.cantidad - self.cantidad_recibida
+        return max(self.cantidad - self.cantidad_recibida, 0)  # puede haber excedentes autorizados

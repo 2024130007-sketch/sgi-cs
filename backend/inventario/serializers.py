@@ -3,7 +3,7 @@ from rest_framework import serializers
 from almacenes.models import Almacen
 from productos.models import Producto
 from proveedores.models import Proveedor
-from .models import DetalleMovimiento, Existencia, Lote, Movimiento
+from .models import Reserva, DetalleMovimiento, Existencia, Lote, Movimiento
 
 
 class IngresoSerializer(serializers.Serializer):
@@ -16,9 +16,13 @@ class IngresoSerializer(serializers.Serializer):
     proveedor = serializers.PrimaryKeyRelatedField(queryset=Proveedor.objects.all(), required=False,
                                                    allow_null=True, default=None)
     documento = serializers.CharField(required=False, allow_blank=True, default="")
+    clave_cliente = serializers.CharField(required=False, allow_blank=True, allow_null=True, default=None,
+                                          max_length=60)
 
 
 class SalidaSerializer(serializers.Serializer):
+    clave_cliente = serializers.CharField(required=False, allow_blank=True, allow_null=True, default=None,
+                                          max_length=60)
     almacen = serializers.PrimaryKeyRelatedField(queryset=Almacen.objects.all())
     producto = serializers.PrimaryKeyRelatedField(queryset=Producto.objects.all())
     cantidad = serializers.IntegerField()
@@ -83,3 +87,17 @@ class LoteSerializer(serializers.ModelSerializer):
 class EstadoLoteSerializer(serializers.Serializer):
     estado = serializers.ChoiceField(choices=Lote.Estado.choices)
     motivo = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class ReservaSerializer(serializers.ModelSerializer):
+    almacen_nombre = serializers.CharField(source="almacen.nombre", read_only=True)
+    estado_display = serializers.CharField(source="get_estado_display", read_only=True)
+    detalles = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Reserva
+        fields = ["id", "almacen", "almacen_nombre", "documento", "estado", "estado_display", "fecha", "detalles"]
+
+    def get_detalles(self, reserva):
+        return [{"producto": d.lote.producto.nombre, "lote_numero": d.lote.numero, "cantidad": d.cantidad}
+                for d in reserva.detalles.select_related("lote__producto")]

@@ -1,15 +1,17 @@
 from django.db.models import Q, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_date
 from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.permisos import roles_permitidos
 from usuarios.models import Usuario
 from . import services
-from .models import Existencia, Lote, Movimiento
-from .serializers import (EstadoLoteSerializer, ExistenciaSerializer, IngresoSerializer,
+from .models import Existencia, Lote, Movimiento, Reserva
+from .serializers import (ReservaSerializer, EstadoLoteSerializer, ExistenciaSerializer, IngresoSerializer,
                           LoteSerializer, MovimientoSerializer, SalidaSerializer)
 
 R = Usuario.Rol
@@ -27,7 +29,7 @@ class IngresoView(APIView):
         d = s.validated_data
         mov = services.registrar_ingreso(
             request.user, d["almacen"], d["producto"], d["cantidad"], d["numero_lote"],
-            d["fecha_vencimiento"], d["proveedor"], d["documento"], d["fecha_fabricacion"])
+            d["fecha_vencimiento"], d["proveedor"], d["documento"], d["fecha_fabricacion"], d["clave_cliente"])
         return Response(MovimientoSerializer(mov).data, status=status.HTTP_201_CREATED)
 
 
@@ -40,18 +42,29 @@ class SalidaView(APIView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         mov = services.registrar_salida(request.user, d["almacen"], d["producto"], d["cantidad"],
-                                        d["documento"])
+                                        d["documento"], d["clave_cliente"])
         return Response(MovimientoSerializer(mov).data, status=status.HTTP_201_CREATED)
 
 
 class StockView(generics.ListAPIView):
-    """GET /api/inventario/stock/?almacen=&producto=&search= (CU-08, RF-27/28)."""
+    """GET /api/inventario/stock/?almacen=&producto=&search=&categoria=&lote=&codigo=&vence_desde=&vence_hasta=
+    (CU-08, RF-27/28)."""
     serializer_class = ExistenciaSerializer
 
     def get_queryset(self):
         qs = Existencia.objects.select_related("lote__producto", "almacen").filter(
-            cantidad__gt=0).order_by("lote__producto__nombre", "lote__fecha_vencimiento")
+            Q(cantidad__gt=0) | Q(en_transito__gt=0)).order_by("lote__producto__nombre", "lote__fecha_vencimiento")
         p = self.request.query_params
+        for parametro, campo in (("categoria", "lote__producto__categoria__icontains"),
+                                 ("lote", "lote__numero__icontains"),
+                                 ("codigo", "lote__producto__codigos_barras__codigo"),
+                                 ("vence_desde", "lote__fecha_vencimiento__gte"),
+                                 ("vence_hasta", "lote__fecha_vencimiento__lte")):
+            valor = p.get(parametro)
+            if valor:
+                if parametro.startswith("vence") and not parse_date(valor):
+                    raise ValidationError("La fecha del filtro no es válida.")
+                qs = qs.filter(**{campo: valor})
         if p.get("almacen"):
             qs = qs.filter(almacen_id=p["almacen"])
         if p.get("producto"):
@@ -91,7 +104,8 @@ class LoteListView(generics.ListAPIView):
         if p.get("search"):
             q = p["search"]
             qs = qs.filter(Q(numero__icontains=q) | Q(producto__nombre__icontains=q)
-                           | Q(producto__sku__icontains=q))
+                           | Q(producto__sku__icontains=q)
+                           | Q(producto__codigos_barras__codigo=q)).distinct()
         return qs
 
 
@@ -113,3 +127,30 @@ class LoteEstadoView(APIView):
         s.is_valid(raise_exception=True)
         services.cambiar_estado_lote(lote, s.validated_data["estado"], s.validated_data["motivo"])
         return Response(LoteSerializer(_lotes_con_stock().get(pk=pk)).data)
+
+
+class ReservaListaView(APIView):
+    """GET y POST /api/inventario/reservas/ (RF-18)."""
+    permission_classes = [PuedeMover]
+
+    def get(self, request):
+        qs = Reserva.objects.select_related("almacen").filter(estado=Reserva.Estado.PENDIENTE)
+        return Response(ReservaSerializer(qs, many=True).data)
+
+    def post(self, request):
+        s = SalidaSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        reserva = services.reservar_salida(request.user, d["almacen"], d["producto"], d["cantidad"], d["documento"])
+        return Response(ReservaSerializer(reserva).data, status=status.HTTP_201_CREATED)
+
+
+class ReservaAccionView(APIView):
+    """POST /api/inventario/reservas/<id>/confirmar|cancelar/."""
+    permission_classes = [PuedeMover]
+
+    def post(self, request, pk, accion):
+        reserva = get_object_or_404(Reserva, pk=pk)
+        if accion == "confirmar":
+            return Response(MovimientoSerializer(services.confirmar_reserva(request.user, reserva)).data)
+        return Response(ReservaSerializer(services.cancelar_reserva(reserva)).data)

@@ -33,7 +33,7 @@ class OrdenCompraViewSet(viewsets.ReadOnlyModelViewSet):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         orden = services.crear_orden(request.user, d["proveedor"], d["almacen_destino"], d["items"],
-                                     d["observacion"])
+                                     d["observacion"], d.get("moneda", "PEN"))
         return Response(OrdenSerializer(orden).data, status=201)
 
     def update(self, request, pk=None):
@@ -41,7 +41,7 @@ class OrdenCompraViewSet(viewsets.ReadOnlyModelViewSet):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         orden = services.editar_orden(self.get_object(), d["proveedor"], d["almacen_destino"], d["items"],
-                                      d["observacion"])
+                                      d["observacion"], d.get("moneda"))
         return Response(OrdenSerializer(orden).data)
 
     @action(detail=True, methods=["post"], url_path="enviar-aprobacion")

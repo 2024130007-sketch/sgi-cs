@@ -54,5 +54,5 @@ class BajaViewSet(viewsets.ReadOnlyModelViewSet):
         s.is_valid(raise_exception=True) 
         d = s.validated_data 
         baja = services.registrar_baja(request.user, d["existencia"], d["cantidad"], d["tipo"], 
-                                       d["motivo"], d["proveedor"]) 
+                                       d["motivo"], d["proveedor"], d["orden_compra"]) 
         return Response(BajaSerializer(baja).data, status=201)

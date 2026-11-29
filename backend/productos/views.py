@@ -99,6 +99,9 @@ class EscaneoView(APIView):
             if producto:
                 break
         if producto is None:
+            if crudo.isdigit() and len(crudo) in (8, 12, 13, 14) and not gs1.gtin_valido(crudo):
+                return Response({"detail": "Dígito de control inválido. Revise el código o elija el producto a mano."},
+                                status=400)
             return Response({"detail": "No existe un producto con ese código."}, status=404)
 
         return Response({

@@ -10,7 +10,7 @@ RECIBIBLES = (E.APROBADA, E.ENVIADA, E.RECIBIDA_PARCIAL)
 
 
 @transaction.atomic
-def registrar_recepcion(usuario, orden_compra, detalles, documento=""):
+def registrar_recepcion(usuario, orden_compra, detalles, documento="", autorizar_exceso=False):
     """RF-37 y RF-38: recepción total o parcial. Todo o nada: si una línea falla, no se ingresa ninguna.
     `detalles`: lista de dicts {detalle_orden, cantidad, numero_lote, fecha_vencimiento}.
     """
@@ -18,6 +18,8 @@ def registrar_recepcion(usuario, orden_compra, detalles, documento=""):
         raise ValidationError("Solo se pueden recibir órdenes aprobadas, enviadas o parcialmente recibidas.")
     if not detalles:
         raise ValidationError("Indique al menos una línea con cantidad recibida.")
+    if autorizar_exceso and usuario.rol not in ("ADMINISTRADOR", "JEFE_ALMACEN"):
+        raise ValidationError("Solo el Jefe de almacén o el Administrador pueden autorizar un excedente.")  # RF-39
 
     recepcion = Recepcion.objects.create(orden_compra=orden_compra, usuario=usuario, documento=documento)
 
@@ -29,7 +31,7 @@ def registrar_recepcion(usuario, orden_compra, detalles, documento=""):
         cantidad = int(item["cantidad"])
         if cantidad <= 0:
             raise ValidationError(f"La cantidad de {detalle.producto.sku} debe ser mayor a cero.")
-        if cantidad > detalle.pendiente:
+        if cantidad > detalle.pendiente and not autorizar_exceso:
             raise ValidationError(
                 f"{detalle.producto.sku}: se pidieron {detalle.cantidad}, ya se recibieron "
                 f"{detalle.cantidad_recibida} y solo quedan {detalle.pendiente} por recibir.")
@@ -49,14 +51,5 @@ def registrar_recepcion(usuario, orden_compra, detalles, documento=""):
     recepcion.save(update_fields=["estado"])
     orden_compra.estado = E.RECIBIDA if completa else E.RECIBIDA_PARCIAL
     orden_compra.save(update_fields=["estado"])
-
-        # --- NUEVO: Encolar al ERP ---
-    from erp.services import encolar
-    payload = {
-        "orden_id": orden_compra.id,
-        "lineas": [{"sku": d.detalle_orden.producto.sku, "cantidad": d.cantidad} for d in recepcion.detalles.all()]
-    }
-    encolar("RECEPCION", payload)
-    # -----------------------------
 
     return recepcion

@@ -1,3 +1,5 @@
+from .models import EquivalenciaAlmacenERP, EquivalenciaProveedorERP
+from .serializers import EquivalenciaAlmacenSerializer, EquivalenciaProveedorSerializer
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -18,7 +20,23 @@ class ColaViewSet(viewsets.ReadOnlyModelViewSet):
         services.procesar_pendientes()
         return Response({"detail": "Procesamiento ejecutado."})
 
+    @action(detail=True, methods=["post"], permission_classes=[roles_permitidos(R.ADMINISTRADOR, R.JEFE_ALMACEN)])
+    def reenviar(self, request, pk=None):
+        return Response(ColaSerializer(services.reenviar(self.get_object())).data)
+
 class EquivalenciaViewSet(viewsets.ModelViewSet):
     queryset = EquivalenciaERP.objects.all()
     serializer_class = EquivalenciaSerializer
+    permission_classes = [roles_permitidos(R.ADMINISTRADOR, R.JEFE_ALMACEN)]
+
+
+class EquivalenciaAlmacenViewSet(viewsets.ModelViewSet):
+    queryset = EquivalenciaAlmacenERP.objects.select_related("almacen")
+    serializer_class = EquivalenciaAlmacenSerializer
+    permission_classes = [roles_permitidos(R.ADMINISTRADOR, R.JEFE_ALMACEN)]
+
+
+class EquivalenciaProveedorViewSet(viewsets.ModelViewSet):
+    queryset = EquivalenciaProveedorERP.objects.select_related("proveedor")
+    serializer_class = EquivalenciaProveedorSerializer
     permission_classes = [roles_permitidos(R.ADMINISTRADOR, R.JEFE_ALMACEN)]

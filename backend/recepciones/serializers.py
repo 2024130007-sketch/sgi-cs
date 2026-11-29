@@ -15,6 +15,7 @@ class RecepcionEntradaSerializer(serializers.Serializer):
     orden_compra = serializers.PrimaryKeyRelatedField(queryset=OrdenCompra.objects.all())
     documento = serializers.CharField(required=False, allow_blank=True, default="")
     detalles = LineaEntradaSerializer(many=True)
+    autorizar_exceso = serializers.BooleanField(required=False, default=False)
 
 
 class DetalleRecepcionSerializer(serializers.ModelSerializer):
