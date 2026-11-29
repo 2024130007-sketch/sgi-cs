@@ -58,6 +58,23 @@ class InventarioTests(APITestCase):
         e.lote.save()
         self.assertEqual(self._salida(1).status_code, 400)
 
+    def test_buscador_de_stock_por_nombre_sku_lote_y_codigo(self):
+        self._ingreso(10, "ABC")
+        self._ingreso(5, "XYZ")
+        self.prod.codigos_barras.create(codigo="7791234567898")
+        self.prod.codigos_barras.create(codigo="7790000000000")
+
+        def lotes(texto):
+            r = self.client.get("/api/inventario/stock/", {"search": texto})
+            self.assertEqual(r.status_code, 200)
+            return sorted(e["lote_numero"] for e in r.data)
+
+        self.assertEqual(lotes("abc"), ["ABC"])
+        self.assertEqual(lotes("lech"), ["ABC", "XYZ"])
+        self.assertEqual(lotes("L-1"), ["ABC", "XYZ"])
+        self.assertEqual(lotes("7791234567898"), ["ABC", "XYZ"])  # sin filas repetidas
+        self.assertEqual(lotes("no-existe"), [])
+
     def test_kardex_registra_movimientos(self):
         self._ingreso(10)
         self._salida(4)

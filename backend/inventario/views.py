@@ -58,10 +58,10 @@ class StockView(generics.ListAPIView):
             qs = qs.filter(lote__producto_id=p["producto"])
         if p.get("search"):
             q = p["search"]
-            qs = (qs.filter(lote__producto__nombre__icontains=q) |
-                  qs.filter(lote__producto__sku__icontains=q) |
-                  qs.filter(lote__numero__icontains=q) |
-                  qs.filter(lote__producto__codigos__codigo=q)).distinct()
+            qs = qs.filter(Q(lote__producto__nombre__icontains=q) |
+                           Q(lote__producto__sku__icontains=q) |
+                           Q(lote__numero__icontains=q) |
+                           Q(lote__producto__codigos_barras__codigo=q)).distinct()
         return qs
 
 
